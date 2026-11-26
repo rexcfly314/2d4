@@ -713,7 +713,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAttackModule
   contactDamage: 5
-  attackInterval: 0.2
+  attackInterval: 0.1
 --- !u!114 &2699359466132301658
 MonoBehaviour:
   m_ObjectHideFlags: 0
