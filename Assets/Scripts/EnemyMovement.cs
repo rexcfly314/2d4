@@ -6,31 +6,29 @@ using UnityEngine;
 public sealed class EnemyMovement : MonoBehaviour
 {
     [Header("Movement")]
-    [SerializeField, Min(0f)]
-    private float moveSpeed = 3f;
-
-    [SerializeField, Min(0f)]
-    private float stopDistance = 0.5f;
+    [SerializeField, Min(0f)] private float moveSpeed = 3f;
+    [SerializeField, Min(0f)] private float stopDistance = 0.5f;
 
     [Header("Rotation")]
-    [SerializeField]
-    private bool rotateTowardTarget = false;
-
-    [SerializeField, Min(0f)]
-    private float rotationSpeed = 360f;
+    [SerializeField] private bool rotateTowardTarget = false;
+    [SerializeField, Min(0f)] private float rotationSpeed = 360f;
 
     private Rigidbody2D enemyRigidbody;
     private EnemyUnit enemyUnit;
     private PlayerUnit playerUnit;
     private bool isRegistered;
 
+    public float MoveSpeed => moveSpeed;
+
+    public void SetMoveSpeed(float value)
+    {
+        moveSpeed = Mathf.Max(0f, value);
+    }
+
     private void Awake()
     {
-        enemyRigidbody =
-            GetComponent<Rigidbody2D>();
-
-        enemyUnit =
-            GetComponent<EnemyUnit>();
+        enemyRigidbody = GetComponent<Rigidbody2D>();
+        enemyUnit = GetComponent<EnemyUnit>();
     }
 
     private void OnEnable()
@@ -85,8 +83,7 @@ public sealed class EnemyMovement : MonoBehaviour
             return;
         }
 
-        playerUnit =
-            GameManager.Instance.GetPlayer();
+        playerUnit = GameManager.Instance.GetPlayer();
     }
 
     private void RegisterToGameManager()
@@ -96,15 +93,12 @@ public sealed class EnemyMovement : MonoBehaviour
             return;
         }
 
-        if (GameManager.Instance == null ||
-            enemyUnit == null)
+        if (GameManager.Instance == null || enemyUnit == null)
         {
             return;
         }
 
-        GameManager.Instance.RegisterEnemy(
-            enemyUnit);
-
+        GameManager.Instance.RegisterEnemy(enemyUnit);
         isRegistered = true;
     }
 
@@ -115,11 +109,9 @@ public sealed class EnemyMovement : MonoBehaviour
             return;
         }
 
-        if (GameManager.Instance != null &&
-            enemyUnit != null)
+        if (GameManager.Instance != null && enemyUnit != null)
         {
-            GameManager.Instance.UnregisterEnemy(
-                enemyUnit);
+            GameManager.Instance.UnregisterEnemy(enemyUnit);
         }
 
         isRegistered = false;
@@ -127,53 +119,36 @@ public sealed class EnemyMovement : MonoBehaviour
 
     private void MoveTowardPlayer()
     {
-        Vector2 direction =
-            (Vector2)playerUnit.Transform.position -
-            enemyRigidbody.position;
+        Vector2 direction = (Vector2)playerUnit.Transform.position - enemyRigidbody.position;
 
-        if (direction.sqrMagnitude <=
-            stopDistance * stopDistance)
+        if (direction.sqrMagnitude <= stopDistance * stopDistance)
         {
             StopMovement();
             return;
         }
 
-        Vector2 normalizedDirection =
-            direction.normalized;
-
-        enemyRigidbody.linearVelocity =
-            normalizedDirection * moveSpeed;
+        Vector2 normalizedDirection = direction.normalized;
+        enemyRigidbody.linearVelocity = normalizedDirection * moveSpeed;
 
         if (rotateTowardTarget)
         {
-            RotateTowardDirection(
-                normalizedDirection);
+            RotateTowardDirection(normalizedDirection);
         }
     }
 
-    private void RotateTowardDirection(
-        Vector2 direction)
+    private void RotateTowardDirection(Vector2 direction)
     {
-        float targetAngle =
-            Mathf.Atan2(
-                direction.y,
-                direction.x) *
-            Mathf.Rad2Deg;
+        float targetAngle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+        float newAngle = Mathf.MoveTowardsAngle(
+            enemyRigidbody.rotation,
+            targetAngle,
+            rotationSpeed * Time.fixedDeltaTime);
 
-        float newAngle =
-            Mathf.MoveTowardsAngle(
-                enemyRigidbody.rotation,
-                targetAngle,
-                rotationSpeed *
-                Time.fixedDeltaTime);
-
-        enemyRigidbody.MoveRotation(
-            newAngle);
+        enemyRigidbody.MoveRotation(newAngle);
     }
 
     private void StopMovement()
     {
-        enemyRigidbody.linearVelocity =
-            Vector2.zero;
+        enemyRigidbody.linearVelocity = Vector2.zero;
     }
 }

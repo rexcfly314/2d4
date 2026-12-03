@@ -1,120 +1,65 @@
-# Unity 2D — 玩家與敵人 Slider 血量 UI（修正版）
+# Unity 2D 倖存者：敵人難度成長系統
 
-適用於 Unity 6+、uGUI `Slider` 和 TextMeshPro。使用提供的 `PlayerStatus`、`EnemyStatus`、`PlayerUnit`、`EnemyUnit`、`EnemyPool`、`DeadModule`，不重新建立傷害或敵人物件池。
+適用基準：Leiya-Jhang/2DHOME 的 Develop 分支，2026-12-03 查閱。數值公式參考 Leiya-Jhang/3DHW 的 develop 分支 EnemyGrowthModule.cs、PlayerExperience.cs。Unity 6。
 
-## 一、程式檔案與更新方式
+## 安裝
 
-| 檔案 | 操作 | 職責 |
-| --- | --- | --- |
-| `PlayerUnit.cs` | 取代原同名檔案 | 保留既有行為，增設 `HealthChanged` 事件 |
-| `EnemyUnit.cs` | 取代原同名檔案 | 保留既有行為，增設 `HealthChanged` 事件 |
-| `HealthBarView.cs` | 新增或取代前一版 | 使用 `Slider` 更新血條與可選的 TMP 數字 |
-| `PlayerHealthPresenter.cs` | 新增或沿用上一版 | 監聽玩家血量變更並更新 HUD |
-| `EnemyHealthPresenter.cs` | 新增或沿用上一版 | 監聽敵人血量變更，支援池化再生 |
+先備份專案或建立 Git 提交。將 Scripts 內的 7 個 .cs 檔放入既有 Assets/Scripts，新增同名檔案不存在的兩個腳本，並替換其餘五個腳本；不要刪除原有 .meta。若本機已有 PlayerExperience，請比對而不是建立同名類別。
 
-> **從上一版 Image 血條教材升級時**：只需要替換 `HealthBarView.cs`，並在 Inspector 把 `Slider` 指派給 `Health Slider`。`PlayerUnit`、`EnemyUnit`、兩個 Presenter 的上一版若已正確安裝，可以保留，無須重複替換。
+| 檔案 | 動作 |
+|---|---|
+| PlayerExperience.cs | 新增，管理等級與經驗值 |
+| EnemyGrowthModule.cs | 新增，根據玩家等級計算敵人成長量 |
+| PlayerUnit.cs | 替換，提供 Level 與 AddExperience，保留血量事件 |
+| DeadModule.cs | 替換，真正的敵人死亡事件才發放 1 EXP |
+| EnemyMovement.cs | 替換，公開 MoveSpeed 與 SetMoveSpeed，保留 2D 移動 |
+| EnemyAttackModule.cs | 替換，公開 ContactDamage 與 SetContactDamage，保留 2D 碰撞 |
+| EnemyPool.cs | 替換，啟用後套用成長並恢復滿血 |
 
-不要保留兩份 `PlayerUnit` 或 `EnemyUnit`。不修改 `PlayerStatus`、`EnemyStatus`、`Projectile`、`EnemyAttackModule`、`WeaponSlot`、`DeadModule`、`EnemyPool`。
+原本的 EnemyStatus、EnemyUnit、EnemySpawner、PooledEnemy、HealthBarView、EnemyHealthPresenter、PlayerHealthPresenter、GameManager 均不替換。
 
-## 二、玩家固定 HUD（Screen Space - Overlay）
+## 第一節（50 分鐘）：等級來源與成長規則
 
-用 Unity 選單 **GameObject > UI > Slider** 建立血條，Unity 會建立 Slider 內建的 Background / Fill Area / Fill / Handle Slide Area / Handle 階層。血量顯示不需要拖動，因此可以刪除 `Handle Slide Area`（連同 Handle）。
+1. 加入 PlayerExperience.cs，修改 PlayerUnit.cs 與 DeadModule.cs。
+2. 在玩家 GameObject 掛上 PlayerExperience，確認 First Level Requirement = 5。GameManager 的 Player 必須指向現有 PlayerUnit。
+3. 確認敵人 Prefab 原本已掛 DeadModule。進入 Play Mode，擊殺 5 隻敵人，Console 顯示升至 Lv.2；單純回收不會獲得 EXP。
+4. 升級門檻每次增加 10%，小數向上取整：5、6、7、8、9……。可在 PlayerExperience 元件的右上選單按「課堂測試：提升一級」快速測試；正式遊戲只依實際經驗值升級。
 
-```text
-Canvas [Screen Space - Overlay]
-└── PlayerHealthBar [Slider, HealthBarView, PlayerHealthPresenter]
-    ├── Background [Image]
-    ├── Fill Area [RectTransform]
-    │   └── Fill [Image]
-    └── HealthText [TextMeshProUGUI] (可選)
-```
+## 第二節（50 分鐘）：敵人成長與數值接口
 
-1. `PlayerHealthBar` 的 `Slider`：`Direction = Left To Right`、`Interactable = Off`、`Whole Numbers = Off`。
-2. 將 `Slider > Fill Rect` 指向 `Fill` 的 RectTransform。`Fill` 可以使用一般的 `Image Type = Simple`，**不需要切換成 Filled**。Slider 會依數值自動改變填滿區域。
-3. `Min Value / Max Value / Value` 由 `HealthBarView` 於執行時更新，不需要在 Inspector 中手動同步玩家最大血量。
-4. 在 `PlayerHealthBar` 上加入 `HealthBarView` 與 `PlayerHealthPresenter`。
-5. `HealthBarView > Health Slider` 指向**同一物件的 Slider**；未指定時會自動抓取。`Health Text` 若需要顯示 `80 / 100`，則指向 `HealthText`；不需要就留空。
-6. `PlayerHealthPresenter > Player` 指向場景內有 `PlayerUnit` 的玩家；`Health Bar View` 指向同物件的 `HealthBarView`。若未手動指定 Player，會嘗試透過 `GameManager.Instance.GetPlayer()` 取得。
-7. `PlayerHealthBar` 的 RectTransform：左上 Anchor、Pivot `(0,1)`、參考位置 `X=24, Y=-24`、尺寸 `280 × 32`（可依遊戲調整）。
-8. 若選擇 `Interactable = Off` 後顏色被 Unity 的 Disabled Tint 變暗，可將 Slider 的 `Transition = None`，並用 `Background` / `Fill` 自行指定顏色。
+1. 替換 EnemyMovement.cs、EnemyAttackModule.cs，新增 EnemyGrowthModule.cs。
+2. 開啟 Enemy Prefab，掛上 EnemyGrowthModule，預設 Health Delta = 5、Damage Delta = 1、Move Speed Delta = 0.2。
+3. 確認同一個 GameObject 上已有 EnemyUnit、EnemyStatus、EnemyMovement、EnemyAttackModule、Rigidbody2D、Collider2D；不新增另一個移動或碰撞腳本。
+4. 公式：upgrades = level - 1；cycles = upgrades / 3；remainder = upgrades % 3。三項強化次數分別為 cycles + (remainder >= 1 ? 1 : 0)、cycles + (remainder >= 2 ? 1 : 0)、cycles。
+5. 每次計算都由 Awake 保存的基礎值開始，不能把目前屬性當作新的基礎值。既有敵人於 Update 察覺等級變化時同步強化，最大生命增加不立即回血，符合 3D 版本原始規則。
 
-## 三、敵人頭頂血條（World Space）
+## 第三節（50 分鐘）：物件池與驗收
 
-**編輯 `EnemyPool` 使用的 Enemy Prefab 原始資產**，不要只調整場景中的某一個敵人實例。
+1. 替換 EnemyPool.cs，注意移除原先在 SetActive(true) 之前的 RestoreFullHealth 呼叫。
+2. Spawn 中先設定位置及速度，再加入 active，啟用物件，呼叫 ApplyForSpawn，最後 RestoreFullHealth。這樣初次生成的 Awake 已執行，而且滿血以新的最大生命為準。
+3. 確認 EnemyPool 的 Enemy Prefab 指向已更新的 Prefab 並儲存。既有 EnemySpawner 不變。
+4. 在 Play Mode 用 PlayerExperience 的元件選單升級，在 EnemyPool 的元件選單測試生成敵人。可暫時將 Initial Size、Maximum Size 設為 1 並關閉 EnemySpawner，方便反覆使用同一個敵人測試；測試後恢復原值。
 
-```text
-EnemyPrefab [EnemyStatus, EnemyUnit, EnemyHealthPresenter]
-├── VisualRoot [原有 SpriteRenderer / Animator]
-└── HealthCanvas [Canvas: World Space]
-    └── EnemyHealthBar [Slider, HealthBarView]
-        ├── Background [Image]
-        └── Fill Area [RectTransform]
-            └── Fill [Image]
-```
+## 預期結果
 
-1. 在 Enemy Prefab 根物件加入 `EnemyHealthPresenter`，把 `Health Bar View` 指向 `EnemyHealthBar` 的 `HealthBarView`。
-2. 新增 `HealthCanvas`：`Render Mode = World Space`、RectTransform `160 × 22`、Local Scale 約 `(0.01,0.01,0.01)`、Local Position 約 `(0,0.85,0)`；依 Sprite 高度調整。可移除 `GraphicRaycaster`。
-3. 在 World Space Canvas 內建立 `UI > Slider` 作為 `EnemyHealthBar`。刪除 Handle 子階層，保留 `Background` 與 `Fill Area/Fill`。
-4. 設定 `Slider > Fill Rect = Fill`、`Direction = Left To Right`、`Interactable = Off`、`Transition = None`。`Fill` 使用一般 `Image` 即可，不需 `Image.Type.Filled`。
-5. `HealthBarView` 的 `Health Slider` 指向同物件的 Slider。敵人血條通常不顯示數字，`Health Text` 留空。
-6. 確認 Canvas 的 Sorting Layer/Order in Layer 能讓血條顯示在敵人視覺上方，並確認角色根物件不會隨移動旋轉血條（目前 `EnemyMovement > Rotate Toward Target = false`）。
-7. 儲存並 Apply Enemy Prefab，確認 `EnemyPool > Enemy Prefab` 參考此 Prefab。
+以下假設 Prefab 基礎最大生命 30、碰撞傷害 10、移速 3；以實際 Inspector 基礎值為準。
 
-## 四、Slider 與數值的資料流
+| 玩家等級 | 敵人最大生命 | 碰撞傷害 | 移速 |
+|---:|---:|---:|---:|
+| 1 | 30 | 10 | 3.0 |
+| 2 | 35 | 10 | 3.0 |
+| 3 | 35 | 11 | 3.0 |
+| 4 | 35 | 11 | 3.2 |
+| 5 | 40 | 11 | 3.2 |
+| 6 | 40 | 12 | 3.2 |
+| 7 | 40 | 12 | 3.4 |
 
-```text
-Projectile / EnemyAttackModule
-            │
-            ▼
-PlayerUnit.TakeDamage() / EnemyUnit.TakeDamage()
-            │
-            ▼
-PlayerStatus / EnemyStatus (血量計算)
-            │
-            ▼
-Unit.HealthChanged(currentHealth, maxHealth)
-            │
-            ▼
-PlayerHealthPresenter / EnemyHealthPresenter
-            │
-            ▼
-HealthBarView.SetHealth(currentHealth, maxHealth)
-            │
-            ├── slider.minValue = 0
-            ├── slider.maxValue = maxHealth (至少 1)
-            └── slider.SetValueWithoutNotify(currentHealth)
-            │
-            ▼
-Slider 透過 Fill Rect 顯示填滿比例
-```
+- 擊殺一次僅增加一次經驗值；回收而非死亡不增加經驗值。
+- Lv.2 已存在敵人的最大生命增加 5，當前生命不增加，頭頂血條依新比例刷新。
+- Lv.2 新生成敵人滿血，且同一個敵人再次生成後仍為相同最大生命，不會重複加成。
+- Lv.3 測試碰撞傷害，Lv.4 測試移動速度，Lv.5 確認循環。
+- 確認玩家、敵人血條、物件池回收、追蹤、2D 碰撞攻擊正常。
 
-`HealthBarView` 不使用 `Image.fillAmount`，亦不需要每一幀執行 `Update()`。
+## 交付限制
 
-敵人池的 `EnemyPool.Spawn()` 在啟用敵人前呼叫 `RestoreFullHealth()`，`EnemyHealthPresenter.OnEnable()` 會重新讀取 `CurrentHealth` / `MaxHealth`，因此再次生成時會同步顯示滿血。
-
-## 五、Play Mode 驗收
-
-1. 玩家及敵人開始時顯示滿血；玩家 HUD 固定於畫面左上、敵人血條跟隨敵人。
-2. 玩家受敵人接觸傷害後，Slider 從右往左縮短；玩家 TMP 數字同步更新（若有配置）。
-3. `Projectile` 命中敵人後，敵人 Slider 正確減少。
-4. 透過 Unit 的 `Heal()` / `SetMaxHealth()` / `RestoreFullHealth()` 更新血量時，Slider 正確同步。
-5. 敵人死亡回到池子，再生後 Slider 恢復滿格。
-6. 血條不可被滑鼠拖動；不顯示 Handle，且 Console 無缺少 Slider / Unit 的錯誤。
-
-## 六、疑難排除
-
-- **血條不會變動**：檢查 `Health Slider` 參考，以及 Slider 的 `Fill Rect` 是否已指派 `Fill`。
-- **無法正常從左向右顯示**：檢查 Slider `Direction = Left To Right`，並避免將 Fill Rect 設到 `Background`。
-- **血條灰掉**：檢查 `Transition = None`，避免 Slider Disabled Tint 改變顏色。
-- **玩家 HUD 不見**：檢查 Canvas `Screen Space - Overlay`、Anchor、Canvas 啟用狀態。
-- **只有一隻敵人有血條**：確認更改的是 Enemy Prefab，而非場景中某一實例。
-- **再生後血量不正確**：確認使用 `EnemyPool.Spawn()` 與 `EnemyHealthPresenter.OnEnable()` 重刷。
-- **重複定義錯誤**：確認 `PlayerUnit` / `EnemyUnit` 僅各有一個類別。
-
-## 七、課堂練習
-
-- A：改變玩家 Slider 的 Background / Fill 配色，保留左上固定 HUD。
-- B：調整敵人 World Space Canvas 高度，讓血條顯示在 Sprite 頭頂。
-- C：將敵人最大血量修改為 60，驗證 `CurrentHealth=30` 時 Slider 顯示 50%。
-
-教學包不包含新圖片、美術素材或 Prefab。已檢查程式結構，但尚未在實際 Unity Editor 中執行編譯與 Play Mode。
+程式碼依 GitHub 讀取的腳本靜態改寫，沒有在 Unity Editor 編譯或 Play Mode 驗收；未修改 GitHub、Unity Prefab 或場景。原 2D 遠端未包含 PlayerExperience，故補上 3D 版經驗值程式與死亡接線。課堂測試選單是本教材新增的輔助功能。與原 3D 成長公式相同，但生成時的套用順序特別配合 2D 物件池及 HealthChanged 事件。

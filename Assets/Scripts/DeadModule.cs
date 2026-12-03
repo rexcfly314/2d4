@@ -78,6 +78,20 @@ public sealed class DeadModule : MonoBehaviour
 
     private void HandleEnemyDeath(EnemyUnit unit)
     {
+        if (isTriggered)
+        {
+            return;
+        }
+
+        PlayerUnit player = GameManager.Instance != null
+            ? GameManager.Instance.GetPlayer()
+            : null;
+
+        if (player != null)
+        {
+            player.AddExperience(1);
+        }
+
         TriggerDeath();
     }
 }

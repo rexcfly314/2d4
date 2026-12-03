@@ -561,6 +561,7 @@ GameObject:
   - component: {fileID: 2699359466132301658}
   - component: {fileID: 619958574404251775}
   - component: {fileID: 7610809100311115376}
+  - component: {fileID: 5906859647258188179}
   m_Layer: 0
   m_Name: Enemy
   m_TagString: Enemy
@@ -760,6 +761,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealthPresenter
   healthBarView: {fileID: 5280396368924904150}
+--- !u!114 &5906859647258188179
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7687630628083288700}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e5b2fbd2a12645468c8e1a11f99e944, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyGrowthModule
+  healthDelta: 5
+  damageDelta: 1
+  moveSpeedDelta: 0.2
 --- !u!1 &7891970118996440630
 GameObject:
   m_ObjectHideFlags: 0

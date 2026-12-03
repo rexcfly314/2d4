@@ -10,6 +10,13 @@ public sealed class EnemyAttackModule : MonoBehaviour
 
     private float nextAttackTime;
 
+    public float ContactDamage => contactDamage;
+
+    public void SetContactDamage(float value)
+    {
+        contactDamage = Mathf.Max(0f, value);
+    }
+
     private void OnEnable()
     {
         nextAttackTime = Time.time;

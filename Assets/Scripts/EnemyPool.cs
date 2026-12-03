@@ -61,7 +61,6 @@ public sealed class EnemyPool : MonoBehaviour
             return null;
         }
 
-        enemy.RestoreFullHealth();
         enemy.transform.SetParent(transform);
         enemy.transform.position = new Vector3(position.x, position.y, transform.position.z);
         enemy.transform.rotation = Quaternion.identity;
@@ -75,6 +74,14 @@ public sealed class EnemyPool : MonoBehaviour
 
         active.Add(enemy);
         enemy.gameObject.SetActive(true);
+
+        EnemyGrowthModule growth = enemy.GetComponent<EnemyGrowthModule>();
+        if (growth != null && growth.isActiveAndEnabled)
+        {
+            growth.ApplyForSpawn();
+        }
+
+        enemy.RestoreFullHealth();
         return enemy;
     }
 

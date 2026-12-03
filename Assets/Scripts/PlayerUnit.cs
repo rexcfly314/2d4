@@ -3,81 +3,72 @@ using UnityEngine;
 
 [DisallowMultipleComponent]
 [RequireComponent(typeof(PlayerStatus))]
+[RequireComponent(typeof(PlayerExperience))]
 public sealed class PlayerUnit : MonoBehaviour
 {
     [Header("Components")]
-    [SerializeField]
-    private PlayerStatus status;
+    [SerializeField] private PlayerStatus status;
 
+    private PlayerExperience experience;
     private bool deathNotified;
 
     public event Action<PlayerUnit> Died;
     public event Action<float, float> HealthChanged;
 
-    public Transform Transform =>
-        transform;
-
-    public float CurrentHealth =>
-        status != null
-            ? status.CurrentHealth
-            : 0f;
-
-    public float MaxHealth =>
-        status != null
-            ? status.MaxHealth
-            : 0f;
-
-    public float HealthNormalized =>
-        status != null
-            ? status.HealthNormalized
-            : 0f;
-
-    public bool IsDead =>
-        status != null &&
-        status.IsDead;
+    public Transform Transform => transform;
+    public float CurrentHealth => status != null ? status.CurrentHealth : 0f;
+    public float MaxHealth => status != null ? status.MaxHealth : 0f;
+    public float HealthNormalized => status != null ? status.HealthNormalized : 0f;
+    public bool IsDead => status != null && status.IsDead;
+    public int Level => experience != null ? experience.Level : 1;
 
     private void Awake()
     {
         if (status == null)
         {
-            status =
-                GetComponent<PlayerStatus>();
+            status = GetComponent<PlayerStatus>();
+        }
+
+        experience = GetComponent<PlayerExperience>();
+
+        if (experience == null)
+        {
+            Debug.LogError("PlayerUnit 找不到 PlayerExperience，請檢查玩家物件。", this);
         }
 
         if (status == null)
         {
-            Debug.LogError(
-                "PlayerUnit 初始化失敗，找不到 PlayerStatus。",
-                this);
-
+            Debug.LogError("PlayerUnit 初始化失敗，找不到 PlayerStatus。", this);
             enabled = false;
         }
     }
 
-    public float TakeDamage(
-        float damage)
+    public void AddExperience(int amount)
     {
-        if (status == null ||
-            IsDead)
+        if (experience != null && !IsDead)
+        {
+            experience.AddExperience(amount);
+        }
+    }
+
+    public float TakeDamage(float damage)
+    {
+        if (status == null || IsDead)
         {
             return 0f;
         }
 
-        float actualDamage =
-            status.TakeDamage(damage);
-
+        float actualDamage = status.TakeDamage(damage);
         if (actualDamage > 0f)
         {
             NotifyHealthChanged();
         }
 
         TryNotifyDeath();
-
         return actualDamage;
     }
 
-    public float Heal(
-        float amount)
+    public float Heal(float amount)
     {
         if (status == null)
         {
@@ -93,9 +84,7 @@ public sealed class PlayerUnit : MonoBehaviour
         return actualHeal;
     }
 
-    public void SetMaxHealth(
-        float value,
-        bool restoreHealth = false)
+    public void SetMaxHealth(float value, bool restoreHealth = false)
     {
         if (status == null)
         {
@@ -104,18 +93,14 @@ public sealed class PlayerUnit : MonoBehaviour
 
         float previousHealth = CurrentHealth;
         float previousMaxHealth = MaxHealth;
-
-        status.SetMaxHealth(
-            value,
-            restoreHealth);
+        status.SetMaxHealth(value, restoreHealth);
 
         if (previousHealth != CurrentHealth || previousMaxHealth != MaxHealth)
         {
             NotifyHealthChanged();
         }
 
-        if (restoreHealth &&
-            !status.IsDead)
+        if (restoreHealth && !status.IsDead)
         {
             deathNotified = false;
         }
@@ -145,25 +130,13 @@ public sealed class PlayerUnit : MonoBehaviour
 
     private void TryNotifyDeath()
     {
-        if (status == null ||
-            !status.IsDead ||
-            deathNotified)
+        if (status == null || !status.IsDead || deathNotified)
         {
             return;
         }
 
         deathNotified = true;
-
-        Debug.Log(
-            "PlayerUnit 已進入死亡狀態。",
-            this);
-
-        Action<PlayerUnit> handler =
-            Died;
-
-        if (handler != null)
-        {
-            handler(this);
-        }
+        Debug.Log("PlayerUnit 已進入死亡狀態。", this);
+        Died?.Invoke(this);
     }
 }
