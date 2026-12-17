@@ -13,6 +13,7 @@ public sealed class PlayerUnit : MonoBehaviour
     private bool deathNotified;
 
     public event Action<PlayerUnit> Died;
+    public event Action<int> LevelChanged;
     public event Action<float, float> HealthChanged;
 
     public Transform Transform => transform;
@@ -30,6 +31,8 @@ public sealed class PlayerUnit : MonoBehaviour
         }
 
         experience = GetComponent<PlayerExperience>();
+        if (experience != null)
+            experience.LevelUp += ForwardLevelChanged;
 
         if (experience == null)
         {
@@ -42,6 +45,14 @@ public sealed class PlayerUnit : MonoBehaviour
             enabled = false;
         }
     }
+
+    private void OnDestroy()
+    {
+        if (experience != null)
+            experience.LevelUp -= ForwardLevelChanged;
+    }
+
+    private void ForwardLevelChanged(int level) => LevelChanged?.Invoke(level);
 
     public void AddExperience(int amount)
     {
@@ -140,3 +151,4 @@ public sealed class PlayerUnit : MonoBehaviour
         Died?.Invoke(this);
     }
 }
+

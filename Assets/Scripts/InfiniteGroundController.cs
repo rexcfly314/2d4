@@ -12,34 +12,18 @@ public sealed class InfiniteGroundController : MonoBehaviour
     [SerializeField] private Vector2 tileWorldSize = new Vector2(10f, 10f);
     [SerializeField, Min(1)] private int visibleRadius = 2;
 
-    private readonly Dictionary<Vector2Int, GameObject> activeTiles = new();
-    private readonly Queue<GameObject> inactiveTiles = new();
-    private readonly List<Vector2Int> keysToRemove = new();
-
-    private GroundTileObstacleSpawner obstacleSpawner;
+    private readonly Dictionary<Vector2Int, GameObject> activeTiles =
+        new Dictionary<Vector2Int, GameObject>();
+    private readonly Queue<GameObject> inactiveTiles = new Queue<GameObject>();
+    private readonly List<Vector2Int> keysToRemove = new List<Vector2Int>();
     private Vector2Int currentCell;
     private bool initialized;
-
-    private void Awake()
-    {
-        // 使用同一個地板管理器上的障礙物生成元件。
-        obstacleSpawner = GetComponent<GroundTileObstacleSpawner>();
-    }
 
     private void Start()
     {
         if (groundTilePrefab == null)
         {
             Debug.LogError("InfiniteGroundController 尚未指定 Ground Tile Prefab。", this);
-            enabled = false;
-            return;
-        }
-
-        if (groundTilePrefab.TryGetComponent(out InfiniteGroundController _))
-        {
-            Debug.LogError(
-                "Ground Tile Prefab 不應包含 InfiniteGroundController，請指定只有地板外觀的 Prefab。",
-                this);
             enabled = false;
             return;
         }
@@ -62,14 +46,6 @@ public sealed class InfiniteGroundController : MonoBehaviour
 
         tileWorldSize.x = Mathf.Max(0.01f, tileWorldSize.x);
         tileWorldSize.y = Mathf.Max(0.01f, tileWorldSize.y);
-
-        if (obstacleSpawner == null)
-        {
-            Debug.LogWarning(
-                "目前地板管理器沒有 GroundTileObstacleSpawner，地板可生成但不會產生障礙物。",
-                this);
-        }
-
         RefreshGround(true);
     }
 
@@ -92,7 +68,6 @@ public sealed class InfiniteGroundController : MonoBehaviour
             transform.position.x + currentCell.x * tileWorldSize.x,
             transform.position.y + currentCell.y * tileWorldSize.y,
             transform.position.z);
-
         bounds = new Bounds(center, new Vector3(width, height, 0f));
         return true;
     }
@@ -117,13 +92,12 @@ public sealed class InfiniteGroundController : MonoBehaviour
         currentCell = playerCell;
         initialized = true;
         keysToRemove.Clear();
-
-        foreach (KeyValuePair<Vector2Int, GameObject> entry in activeTiles)
+        foreach (KeyValuePair<Vector2Int, GameObject> item in activeTiles)
         {
-            if (Mathf.Abs(entry.Key.x - currentCell.x) > visibleRadius ||
-                Mathf.Abs(entry.Key.y - currentCell.y) > visibleRadius)
+            if (Mathf.Abs(item.Key.x - currentCell.x) > visibleRadius ||
+                Mathf.Abs(item.Key.y - currentCell.y) > visibleRadius)
             {
-                keysToRemove.Add(entry.Key);
+                keysToRemove.Add(item.Key);
             }
         }
 
@@ -145,29 +119,13 @@ public sealed class InfiniteGroundController : MonoBehaviour
                     continue;
                 }
 
-                GameObject tile;
-                if (inactiveTiles.Count > 0)
-                {
-                    tile = inactiveTiles.Dequeue();
-                }
-                else
-                {
-                    tile = Instantiate(groundTilePrefab, transform);
-                }
-
-                // 地板與障礙物配置完成後才啟用，避免在舊位置觸發碰撞。
-                tile.SetActive(false);
+                GameObject tile = inactiveTiles.Count > 0
+                    ? inactiveTiles.Dequeue()
+                    : Instantiate(groundTilePrefab, transform);
                 tile.transform.position = new Vector3(
                     transform.position.x + cell.x * tileWorldSize.x,
                     transform.position.y + cell.y * tileWorldSize.y,
                     transform.position.z);
-
-                if (obstacleSpawner != null)
-                {
-                    obstacleSpawner.RefreshObstacles(
-                        tile.transform, tileWorldSize, playerTransform.position);
-                }
-
                 tile.SetActive(true);
                 activeTiles.Add(cell, tile);
             }

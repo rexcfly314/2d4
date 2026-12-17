@@ -16,6 +16,17 @@ public sealed class Projectile : MonoBehaviour
     [SerializeField]
     private bool destroyOnHit = true;
 
+    public float Damage => damage;
+    public float Lifetime => lifetime;
+
+    public void SetDamage(float value) => damage = Mathf.Max(0f, value);
+
+    public void SetLifetime(float value)
+    {
+        lifetime = Mathf.Max(0.01f, value);
+        remainingLifetime = lifetime;
+    }
+
     private Rigidbody2D projectileRigidbody;
     private float remainingLifetime;
     private bool isTerminated;

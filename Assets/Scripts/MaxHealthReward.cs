@@ -1,13 +1,19 @@
 using UnityEngine;
 
-[CreateAssetMenu(menuName = "Rewards/MaxHealthReward")]
 public sealed class MaxHealthReward : UpgradeReward
 {
     [SerializeField, Min(0f)] private float amount = 20f;
-    public override string Description => $"生命上限 +{amount:0.##}";
+    public override string Description => $"最大生命與目前生命 +{amount:0.##}";
 
-    public override void Apply(PlayerUnit player, PlayerMovement movement)
+    // 舊版資產相容用，請改建 StatUpgradeReward 資產後移除此類別。
+    public override bool TryApply(PlayerUpgradeStats stats)
     {
-        player.SetMaxHealth(player.MaxHealth + amount, false);
+        if (!CanApply(stats)) return false;
+        stats.IncreaseMaxHealth(amount);
+        return true;
     }
+
+    public override bool CanApply(PlayerUpgradeStats stats) =>
+        base.CanApply(stats) && amount > 0f;
 }
+

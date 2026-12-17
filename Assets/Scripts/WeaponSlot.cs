@@ -25,15 +25,20 @@ public sealed class WeaponSlot : MonoBehaviour
     private float attackInterval = 0.5f;
 
     private float nextAttackTime;
+    private PlayerUpgradeStats playerUpgradeStats;
+    private float EffectiveAttackInterval => Mathf.Max(0.01f, attackInterval * (playerUpgradeStats != null ? playerUpgradeStats.AttackIntervalMultiplier : 1f));
+    private float EffectiveAttackRange => attackRange + (playerUpgradeStats != null ? playerUpgradeStats.RangeBonus : 0f);
+    private float EffectiveProjectileSpeed => projectileSpeed * (playerUpgradeStats != null ? playerUpgradeStats.ProjectileSpeedMultiplier : 1f);
 
     private void Awake()
     {
+        playerUpgradeStats = GetComponentInParent<PlayerUpgradeStats>();
         ValidateConfiguration();
     }
 
     private void Update()
     {
-        if (Time.time < nextAttackTime)
+        if (Time.timeScale <= 0f || Time.time < nextAttackTime)
         {
             return;
         }
@@ -48,7 +53,7 @@ public sealed class WeaponSlot : MonoBehaviour
         Fire(target);
 
         nextAttackTime =
-            Time.time + attackInterval;
+            Time.time + EffectiveAttackInterval;
     }
 
     private EnemyUnit FindNearestTarget()
@@ -56,7 +61,7 @@ public sealed class WeaponSlot : MonoBehaviour
         Collider2D[] colliders =
             Physics2D.OverlapCircleAll(
                 transform.position,
-                attackRange);
+                EffectiveAttackRange);
 
         EnemyUnit nearestTarget = null;
         float nearestDistanceSqr =
@@ -162,7 +167,13 @@ public sealed class WeaponSlot : MonoBehaviour
         }
 
         projectileRigidbody.linearVelocity =
-            direction * projectileSpeed;
+            direction * EffectiveProjectileSpeed;
+
+        if (playerUpgradeStats != null)
+        {
+            projectile.SetDamage(projectileTemplate.Damage + playerUpgradeStats.DamageBonus);
+            projectile.SetLifetime(projectileTemplate.Lifetime * playerUpgradeStats.ProjectileLifetimeMultiplier);
+        }
     }
 
     private Vector2 GetSpawnPosition()
