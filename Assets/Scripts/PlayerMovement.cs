@@ -9,6 +9,13 @@ public sealed class PlayerMovement : MonoBehaviour
     [SerializeField, Min(0f)]
     private float moveSpeed = 5f;
 
+    public float MoveSpeed => moveSpeed;
+
+    public void SetMoveSpeed(float value)
+    {
+        moveSpeed = Mathf.Max(0f, value);
+    }
+
     private Rigidbody2D playerRigidbody;
     private Vector2 movementInput;
 

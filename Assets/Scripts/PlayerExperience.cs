@@ -12,6 +12,8 @@ public sealed class PlayerExperience : MonoBehaviour
     [Tooltip("Lv.1 升到 Lv.2 所需要的經驗值。")]
     private int firstLevelRequirement = 5;
 
+    public event Action<int> LevelUp;
+
     public int Level { get; private set; } = 1;
     public int CurrentExperience { get; private set; }
     public int RequiredExperience { get; private set; }
@@ -44,6 +46,7 @@ public sealed class PlayerExperience : MonoBehaviour
             Debug.Log(
                 $"玩家升級至 Lv.{Level}，下一級需要 {RequiredExperience} EXP。",
                 this);
+            LevelUp?.Invoke(Level);
         }
 
         CurrentExperience = (int)Math.Min(accumulatedExperience, int.MaxValue);
